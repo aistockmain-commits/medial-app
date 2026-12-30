@@ -1,0 +1,1021 @@
+<!DOCTYPE html>
+<html lang="ja" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Medial — macOS ローカル＆NAS 動画ライブラリ</title>
+  <meta name="description" content="ローカル SSD や家庭用 NAS に貯まった数万本の動画を、そのままのフォルダ構成で閲覧・検索・整理できる macOS 専用動画ライブラリ＆プレイヤー。無料。" />
+  <meta property="og:title" content="Medial — macOS ローカル＆NAS 動画ライブラリ" />
+  <meta property="og:description" content="数万本の動画を、迷わず、速く。無料で使える macOS アプリ。" />
+  <meta property="og:type" content="website" />
+  <script>
+    // 公開した .dmg のURL（空の間、ダウンロードボタンは「準備中」になる）
+    window.MEDIAL_DOWNLOAD_URL = 'https://github.com/aistockmain-commits/medial-app/releases/download/v2.24.0/Medial-2.24.0-arm64.dmg';
+  </script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: dark;
+      --bg: #09090b;
+      --surface: #111113;
+      --surface-2: #161619;
+      --border: rgba(255, 255, 255, 0.085);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --ink: #f4f4f5;
+      --ink-muted: #a1a1aa;
+      --ink-faint: #71717a;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-code {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .surface-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.2s ease;
+    }
+    .surface-card:hover {
+      border-color: var(--border-strong);
+    }
+
+    /* Authentic flat macOS Sequoia window elevation (no neon, no 3D tilt gimmick) */
+    .mac-window {
+      background-color: #0e0e10;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 32px 80px -16px rgba(0, 0, 0, 0.85),
+        0 0 0 0.5px rgba(255, 255, 255, 0.06) inset;
+    }
+
+    /* Clean hardware-grade range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.16);
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 9999px;
+      background: #f4f4f5;
+      border: 1px solid rgba(0, 0, 0, 0.35);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="selection:bg-zinc-700 selection:text-white">
+
+  <!-- Minimal Full-Width Hairline Header (Apple / Things / IINA style) -->
+  <header class="sticky top-0 z-50 bg-[#09090b]/85 backdrop-blur-xl border-b border-white/[0.07]">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
+      <a href="#top" class="flex items-center gap-2.5 shrink-0">
+        <span class="w-5 h-5 rounded-md bg-zinc-100 text-zinc-950 flex items-center justify-center text-[11px] font-bold tracking-tighter">M</span>
+        <span class="text-sm font-semibold tracking-tight text-zinc-100">Medial</span>
+        <span class="hidden sm:inline text-[11px] font-mono-code text-zinc-500">v2.24</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-xs text-zinc-400">
+        <a href="#demo" class="hover:text-zinc-100 transition-colors">動作プレビュー</a>
+        <a href="#architecture" class="hover:text-zinc-100 transition-colors">仕組み</a>
+        <a href="#simulator" class="hover:text-zinc-100 transition-colors">重複整理の目安</a>
+        <a href="#faq" class="hover:text-zinc-100 transition-colors">FAQ</a>
+      </nav>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="nav-cmd-btn"
+          type="button"
+          class="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-mono-code text-zinc-400 hover:text-zinc-100 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-colors"
+        >
+          <span>⌘K</span>
+        </button>
+        <button
+          id="nav-download-btn"
+          data-download
+          type="button"
+          class="px-3.5 py-1.5 rounded-md text-xs font-medium bg-zinc-100 text-zinc-950 hover:bg-white transition-colors"
+        >
+          ダウンロード
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Quiet, High-Confidence Editorial Hero -->
+    <section class="max-w-6xl mx-auto px-5 sm:px-8 pt-20 sm:pt-28 pb-14">
+      <div class="max-w-3xl">
+        <p class="text-xs font-mono-code text-zinc-500 tracking-wide mb-5">
+          macOS 13+ Apple Silicon 専用 ・ 無料 ・ 試用版
+        </p>
+
+        <h1 class="text-4xl sm:text-6xl font-bold tracking-[-0.035em] leading-[1.12] text-zinc-100">
+          数万本の動画を、<br />
+          迷わず、速く、手元だけで。
+        </h1>
+
+        <p class="mt-6 text-sm sm:text-base text-zinc-400 leading-relaxed max-w-2xl">
+          ローカル SSD や家庭用 NAS に貯まった動画を、そのままのフォルダ構成で軽快に閲覧・検索・整理できる macOS 向けライブラリ＆プレイヤー。動画もタグも、medial のサーバーに預ける必要はありません。
+        </p>
+
+        <div class="mt-8 flex flex-wrap items-center gap-3">
+          <button
+            id="hero-download-btn"
+            data-download
+            type="button"
+            class="px-5 py-2.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-sm font-semibold transition-colors inline-flex items-center gap-2"
+          >
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>無料でダウンロード</span>
+          </button>
+        </div>
+
+        <p class="mt-4 text-xs text-zinc-500">
+          件数の制限なし ・ アカウント登録なし ・ <a href="#first-start" class="text-zinc-400 hover:text-zinc-200 underline underline-offset-2">初めて開くとき</a> ・ <button id="hero-cmd-hint" type="button" class="text-zinc-400 hover:text-zinc-200 underline underline-offset-2 font-mono-code">⌘K</button> でクイック移動
+        </p>
+      </div>
+    </section>
+
+    <!-- Goes away once the app is notarized by Apple -->
+    <section id="first-start" class="max-w-6xl mx-auto px-5 sm:px-8 pb-14 scroll-mt-16">
+      <div class="surface-card rounded-2xl p-6 sm:p-7 max-w-3xl">
+        <h2 class="text-sm font-semibold text-zinc-100">初めて開くとき</h2>
+        <p class="mt-2 text-xs sm:text-sm text-zinc-400 leading-relaxed">この試用版は、まだ Apple の確認を受けていません。そのため、初回だけ macOS の警告が出ます。このページからダウンロードしたものだけを開いてください。</p>
+        <ol class="mt-4 space-y-2 text-xs sm:text-sm text-zinc-300 list-decimal pl-5">
+          <li>ダウンロードした .dmg を開き、Medial を「アプリケーション」に入れます。</li>
+          <li>Medial を開きます。警告が出たら「完了」を押します。</li>
+          <li>「システム設定」→「プライバシーとセキュリティ」を開き、下のほうにある「このまま開く」を押します。</li>
+        </ol>
+        <p class="mt-4 text-xs text-zinc-500">気になる場合は、Apple の確認を受けた版が出るまでお待ちください。</p>
+      </div>
+    </section>
+
+    <!-- Authentic Flat macOS App Window Preview -->
+    <section id="demo" class="max-w-6xl mx-auto px-5 sm:px-8 pb-20 scroll-mt-20">
+      <div class="mac-window rounded-xl overflow-hidden relative">
+        <!-- macOS Titlebar -->
+        <div class="h-11 px-4 border-b border-white/[0.08] bg-[#141417] flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-[#ff5f56]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#ffbd2e]"></span>
+            <span class="w-3 h-3 rounded-full bg-[#27c93f]"></span>
+            <span class="ml-3 hidden sm:inline text-[11px] font-mono-code text-zinc-400">/Volumes/StudioNAS/Archive</span>
+          </div>
+
+          <!-- View Tabs -->
+          <div class="flex items-center gap-1 bg-[#0b0b0d] p-0.5 rounded-md border border-white/[0.07]">
+            <button type="button" data-demo-view="library" class="demo-view-btn px-2.5 py-1 rounded text-[11px] font-medium bg-zinc-800 text-zinc-100 transition-colors">
+              ライブラリ
+            </button>
+            <button type="button" data-demo-view="dupes" class="demo-view-btn px-2.5 py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+              重複検出 <span id="demo-dupe-badge" class="ml-1 px-1.5 rounded bg-zinc-700 text-zinc-200 text-[10px]">2</span>
+            </button>
+            <button type="button" data-demo-view="graph" class="demo-view-btn px-2.5 py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-100 transition-colors">
+              関連マップ
+            </button>
+          </div>
+
+          <!-- Vault Lock Trigger -->
+          <button
+            id="demo-lock-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-md bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-zinc-200 text-[11px] font-medium flex items-center gap-1.5 transition-colors"
+          >
+            <i data-lucide="lock" class="w-3 h-3 text-emerald-400"></i>
+            <span class="hidden sm:inline">ロックを試す</span>
+          </button>
+        </div>
+
+        <!-- App Body -->
+        <div class="grid grid-cols-1 md:grid-cols-12 min-h-[450px] relative">
+          <!-- Sidebar -->
+          <aside class="hidden md:flex md:col-span-3 flex-col justify-between border-r border-white/[0.07] bg-[#101013] p-4">
+            <div class="space-y-6">
+              <div>
+                <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-500 mb-2">接続ボリューム</div>
+                <div class="space-y-1 text-xs">
+                  <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md bg-white/[0.07] text-zinc-100">
+                    <span class="flex items-center gap-2"><i data-lucide="hard-drive" class="w-3.5 h-3.5 text-zinc-300"></i>StudioNAS</span>
+                    <span class="text-[10px] font-mono-code text-emerald-400">SMB3</span>
+                  </div>
+                  <div class="flex items-center justify-between px-2.5 py-1.5 rounded-md text-zinc-400">
+                    <span class="flex items-center gap-2"><i data-lucide="folder" class="w-3.5 h-3.5 text-zinc-500"></i>Macintosh HD</span>
+                    <span class="text-[10px] font-mono-code text-zinc-500">SSD</span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <div class="text-[10px] font-medium uppercase tracking-wider text-zinc-500 mb-2">タグ絞り込み</div>
+                <div id="demo-tag-pills" class="flex flex-wrap gap-1.5">
+                  <button type="button" data-filter-tag="all" class="demo-tag-btn px-2 py-1 rounded text-[11px] bg-zinc-100 text-zinc-950 font-medium">すべて</button>
+                  <button type="button" data-filter-tag="4K" class="demo-tag-btn px-2 py-1 rounded text-[11px] bg-white/[0.04] text-zinc-400 hover:text-zinc-100 border border-white/[0.07]">4K HDR</button>
+                  <button type="button" data-filter-tag="東京" class="demo-tag-btn px-2 py-1 rounded text-[11px] bg-white/[0.04] text-zinc-400 hover:text-zinc-100 border border-white/[0.07]">東京</button>
+                  <button type="button" data-filter-tag="シネマ" class="demo-tag-btn px-2 py-1 rounded text-[11px] bg-white/[0.04] text-zinc-400 hover:text-zinc-100 border border-white/[0.07]">シネマ</button>
+                </div>
+              </div>
+
+              <p class="text-[11px] text-zinc-500 leading-relaxed border-t border-white/[0.06] pt-4">
+                動画をクリックすると、WebGL2 鮮鋭化のビフォー・アフター比較プレイヤーが開きます。
+              </p>
+            </div>
+
+            <div class="rounded-lg bg-[#0b0b0d] border border-white/[0.07] p-3 space-y-1">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-zinc-400">キャッシュ暗号化</span>
+                <span class="text-emerald-400 font-mono-code">AES-256-GCM</span>
+              </div>
+              <div class="text-[10px] text-zinc-500 font-mono-code">MDLC1 ・ Spotlight 除外済</div>
+            </div>
+          </aside>
+
+          <!-- Main Viewport -->
+          <div class="md:col-span-9 p-4 sm:p-5 flex flex-col bg-[#0b0b0d]">
+            <!-- Search & Status Bar -->
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div class="relative flex-1 min-w-[200px]">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input
+                  id="demo-search-input"
+                  type="text"
+                  placeholder="検索（例: 4K, 東京, ドローン, ProRes）..."
+                  class="w-full pl-9 pr-3 py-1.5 rounded-md bg-[#141417] border border-white/[0.08] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-zinc-500"
+                />
+              </div>
+              <div class="flex items-center gap-2 text-[11px] font-mono-code text-zinc-400">
+                <span id="demo-latency-pill" class="px-2 py-1 rounded bg-[#141417] border border-white/[0.07] text-zinc-300">0.12ms</span>
+                <span id="demo-count-pill">6 / 21,480 本</span>
+              </div>
+            </div>
+
+            <!-- Dynamic Demo Stage -->
+            <div id="demo-stage" class="flex-1"></div>
+          </div>
+
+          <!-- In-Window WebGL2 Cinema Player & Split-Slider Preview Overlay -->
+          <div id="demo-player-overlay" class="hidden absolute inset-0 z-20 bg-[#0b0b0d]/98 flex-col p-4 sm:p-6">
+            <div class="flex items-center justify-between pb-3 border-b border-white/[0.08]">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="px-2 py-0.5 rounded bg-white/[0.08] text-[10px] font-mono-code text-zinc-200">WebGL2</span>
+                <span id="player-title" class="text-xs font-medium text-zinc-100 truncate">Tokyo_Neon_Night_Walk.mp4</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="player-audio-btn" type="button" class="px-2.5 py-1 rounded text-[11px] font-mono-code bg-white/[0.07] border border-white/[0.1] text-zinc-200">
+                  Audio Normalize: ON
+                </button>
+                <button id="player-close-btn" type="button" class="px-2.5 py-1 rounded text-xs text-zinc-400 hover:text-white bg-white/[0.05] hover:bg-white/[0.1]">
+                  閉じる
+                </button>
+              </div>
+            </div>
+
+            <div class="flex-1 flex flex-col justify-center mt-4 gap-3">
+              <div class="relative w-full aspect-video max-h-[300px] mx-auto rounded-lg overflow-hidden border border-white/10 bg-black select-none">
+                <img id="player-img-raw" src="assets/tokyo-neon.jpg" alt="Raw frame" class="absolute inset-0 w-full h-full object-cover" style="filter: blur(1.2px) contrast(0.92) saturate(0.85);" />
+                <div id="player-enhanced-clip" class="absolute inset-0 overflow-hidden" style="clip-path: inset(0 0 0 50%);">
+                  <img id="player-img-enh" src="assets/tokyo-neon.jpg" alt="WebGL2 enhanced frame" class="w-full h-full object-cover" style="filter: contrast(1.14) saturate(1.15) brightness(1.03);" />
+                </div>
+                <div id="player-divider" class="absolute inset-y-0 w-px bg-white/90 pointer-events-none" style="left: 50%;">
+                  <div class="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-zinc-100 text-zinc-950 text-[10px] font-bold flex items-center justify-center shadow">↔</div>
+                </div>
+                <span class="absolute top-3 left-3 px-2 py-0.5 rounded bg-black/75 text-[10px] font-mono-code text-zinc-400">RAW</span>
+                <span class="absolute top-3 right-3 px-2 py-0.5 rounded bg-zinc-100 text-[10px] font-mono-code text-zinc-950 font-semibold">WebGL2 SHARPEN</span>
+              </div>
+
+              <div class="max-w-xl mx-auto w-full flex items-center gap-3">
+                <span class="text-[11px] font-mono-code text-zinc-500">Raw</span>
+                <input id="player-split-slider" type="range" min="5" max="95" value="50" class="flex-1" />
+                <span class="text-[11px] font-mono-code text-zinc-200">WebGL2</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Interactive Touch ID Vault Lock Overlay -->
+          <div id="demo-lock-overlay" class="hidden absolute inset-0 z-30 bg-[#09090b]/95 backdrop-blur-xl flex-col items-center justify-center p-6 text-center">
+            <div class="w-12 h-12 rounded-xl bg-white/[0.05] border border-white/[0.1] flex items-center justify-center mb-4">
+              <i data-lucide="fingerprint" class="w-6 h-6 text-zinc-200"></i>
+            </div>
+            <h3 class="text-sm font-semibold text-zinc-100">Medial はロックされています</h3>
+            <p class="text-xs text-zinc-400 mt-1.5 max-w-sm leading-relaxed">
+              メモリ上の AES-256-GCM 復号鍵は即座に破棄されました。サムネイル・履歴・タグはディスク上で暗号化されたままです。
+            </p>
+            <button
+              id="demo-unlock-btn"
+              type="button"
+              class="mt-5 px-4 py-2 rounded-lg bg-zinc-100 text-zinc-950 hover:bg-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
+            >
+              <i data-lucide="scan-face" class="w-4 h-4"></i>
+              <span>Touch ID で解除（デモ）</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Static Swiss-Grid 4-Column Hardware Spec Strip -->
+      <div class="mt-6 grid grid-cols-2 lg:grid-cols-4 border border-white/[0.08] rounded-xl divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08] bg-[#0e0e11]">
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] text-zinc-500">暗号化方式</div>
+          <div class="mt-1 text-sm font-semibold font-mono-code text-zinc-100">AES-256-GCM</div>
+          <div class="mt-0.5 text-[11px] text-zinc-500">キャッシュ・履歴を完全保護</div>
+        </div>
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] text-zinc-500">料金</div>
+          <div class="mt-1 text-sm font-semibold font-mono-code text-zinc-100">無料</div>
+          <div class="mt-0.5 text-[11px] text-zinc-500">件数の制限なし</div>
+        </div>
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] text-zinc-500">ネットワーク</div>
+          <div class="mt-1 text-sm font-semibold font-mono-code text-zinc-100">SMB 3.x / SSD</div>
+          <div class="mt-0.5 text-[11px] text-zinc-500">NAS 差分検知・moov 先読み</div>
+        </div>
+        <div class="p-4 sm:p-5">
+          <div class="text-[11px] text-zinc-500">データの保管場所</div>
+          <div class="mt-1 text-sm font-semibold font-mono-code text-zinc-100">自分のMac</div>
+          <div class="mt-0.5 text-[11px] text-zinc-500">medial のサーバーには保存しません</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture: Clean 2x2 Swiss Editorial Grid (Zero Sci-Fi Renders, Pure Software Craft) -->
+    <section id="architecture" class="border-t border-white/[0.07] py-20 scroll-mt-16">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8">
+        <div class="max-w-2xl mb-12">
+          <p class="text-xs font-mono-code text-zinc-500 mb-2">設計と仕組み</p>
+          <h2 class="text-2xl sm:text-4xl font-bold tracking-[-0.03em] text-zinc-100">
+            大量のローカル動画を扱うための、<br class="hidden sm:inline" />4つの専用エンジン。
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Card 1: Encryption & Live Ciphertext Inspector -->
+          <div class="surface-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between text-xs text-zinc-500 font-mono-code mb-3">
+                <span>01 / VAULT ENCRYPTION</span>
+                <span class="text-emerald-400">MDLC1</span>
+              </div>
+              <h3 class="text-xl font-semibold text-zinc-100 tracking-tight">サムネイルも履歴も、ディスク上に平文を残さない。</h3>
+              <p class="mt-2.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                macOS Keychain とパスコードに連動した鍵で、サムネイル・視覚インデックス・視聴統計・タグをすべて認証付き暗号化します。キャッシュフォルダは <code class="font-mono-code text-zinc-300">.metadata_never_index</code> で Spotlight 検索からも自動除外されます。
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-[#09090b] border border-white/[0.08] p-4 space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-mono-code text-zinc-500">~/Application Support/medial/video-tags.json</span>
+                <button
+                  id="vault-inspect-toggle"
+                  type="button"
+                  class="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.09] text-[11px] font-mono-code text-zinc-200 transition-colors shrink-0"
+                >
+                  復号後のメモリ表現を見る
+                </button>
+              </div>
+              <div id="vault-inspect-box" class="font-mono-code text-[11px] text-zinc-300 bg-[#111114] border border-white/[0.06] rounded-lg px-3 py-2.5 break-all">
+                4D 44 4C 43 31 01 A9 F3 8E 2C 7B 04 91 D2 55 C8 ... [AES-256-GCM Tag Verified]
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 2: NAS Turbo & Differential Detector -->
+          <div class="surface-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between text-xs text-zinc-500 font-mono-code mb-3">
+                <span>02 / NAS ENGINE</span>
+                <span>SMB 3.x</span>
+              </div>
+              <h3 class="text-xl font-semibold text-zinc-100 tracking-tight">家庭用 NAS でも、引っかからず即再生。</h3>
+              <p class="mt-2.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                TeraStation や Synology の SMB 共有を前提に、階層型ヒート加重の差分自動検知・永続 SSD <code class="font-mono-code text-zinc-300">moov</code> 先読みキャッシュ・macOS SMB 安定化チューニングを内蔵しています。
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-[#09090b] border border-white/[0.08] divide-y divide-white/[0.06] text-xs font-mono-code">
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">新規動画の差分検知</span>
+                <span class="text-zinc-200">Hot / Warm / Cold 階層監視</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">コピー中ファイルの保護</span>
+                <span class="text-zinc-200">2パスサイズ安定化ゲート</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">再生中の帯域保護</span>
+                <span class="text-emerald-400">背景I/Oを自動一時停止</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: 4-Stage Cascade Duplicate Engine -->
+          <div class="surface-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between text-xs text-zinc-500 font-mono-code mb-3">
+                <span>03 / DUPLICATE CLEANUP</span>
+                <span>4-STAGE</span>
+              </div>
+              <h3 class="text-xl font-semibold text-zinc-100 tracking-tight">リネーム・別画質の重複まで正確に統合。</h3>
+              <p class="mt-2.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                サイズ・再生時間・マルチポイント視覚 dHash・音声特徴の4段階で重複を特定。最高画質を自動推奨し、削除側に付いていたタグや再生履歴を残す側へ安全に引き継ぎます。
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-[#09090b] border border-white/[0.08] divide-y divide-white/[0.06] text-xs">
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-300"><span class="font-mono-code text-zinc-500 mr-2">1</span>サイズ＋部分ハッシュ</span>
+                <span class="text-zinc-500 text-[11px]">完全一致を即時抽出</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-300"><span class="font-mono-code text-zinc-500 mr-2">2</span>再生時間ゲート＋視覚 dHash</span>
+                <span class="text-zinc-500 text-[11px]">再エンコード重複を検出</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-300"><span class="font-mono-code text-zinc-500 mr-2">3</span>メドイド統合</span>
+                <span class="text-zinc-500 text-[11px]">タグ・統計・お気に入りを継承</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 4: Portable .medialvault Backup -->
+          <div class="surface-card rounded-2xl p-6 sm:p-7 flex flex-col justify-between gap-6">
+            <div>
+              <div class="flex items-center justify-between text-xs text-zinc-500 font-mono-code mb-3">
+                <span>04 / PORTABLE BACKUP</span>
+                <span>.medialvault</span>
+              </div>
+              <h3 class="text-xl font-semibold text-zinc-100 tracking-tight">Mac の買い替えも、1ファイルで完結。</h3>
+              <p class="mt-2.5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                育てたタグ・再生統計・関連マップ・スマートフォルダを、パスフレーズ付き AES-256-GCM の単一ファイル（<code class="font-mono-code text-zinc-300">.medialvault</code>）に書き出し。新しい Mac でもそのまま復元できます。
+              </p>
+            </div>
+
+            <div class="rounded-xl bg-[#09090b] border border-white/[0.08] divide-y divide-white/[0.06] text-xs font-mono-code">
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">鍵導出</span>
+                <span class="text-zinc-200">scrypt + 128-bit Random Salt</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">対象ストア</span>
+                <span class="text-zinc-200">tags / stats / graph / smart-folders</span>
+              </div>
+              <div class="px-4 py-2.5 flex items-center justify-between">
+                <span class="text-zinc-400">ロック保護</span>
+                <span class="text-zinc-200">Touch ID ＋ アイドル自動ロック</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Storage Cleanup Estimator -->
+    <section id="simulator" class="border-t border-white/[0.07] py-20 scroll-mt-16">
+      <div class="max-w-6xl mx-auto px-5 sm:px-8">
+        <div class="surface-card rounded-2xl p-6 sm:p-9">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-7 border-b border-white/[0.07]">
+            <div>
+              <p class="text-xs font-mono-code text-zinc-500 mb-1.5">重複整理の目安</p>
+              <h2 class="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-zinc-100">重複クリーンアップで空く容量を試算</h2>
+            </div>
+            <button
+              id="sim-reset-btn"
+              type="button"
+              class="self-start sm:self-auto px-3 py-1.5 rounded-md text-xs text-zinc-400 hover:text-zinc-100 bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] transition-colors"
+            >
+              初期値に戻す
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-8 items-center">
+            <div class="lg:col-span-7 space-y-6">
+              <div>
+                <div class="flex justify-between text-xs mb-2">
+                  <span class="text-zinc-300">ライブラリ総容量（NAS + ローカル）</span>
+                  <span id="sim-tb-val" class="font-mono-code text-zinc-100 font-medium">4.0 TB</span>
+                </div>
+                <input id="sim-tb" type="range" min="0.5" max="20" step="0.5" value="4" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-2">
+                  <span class="text-zinc-300">推定重複・別画質ダブり率</span>
+                  <span id="sim-dup-val" class="font-mono-code text-zinc-100 font-medium">12%</span>
+                </div>
+                <input id="sim-dup" type="range" min="4" max="30" step="1" value="12" class="w-full" />
+              </div>
+
+              <div>
+                <div class="flex justify-between text-xs mb-2">
+                  <span class="text-zinc-300">動画本数</span>
+                  <span id="sim-count-val" class="font-mono-code text-zinc-100 font-medium">5,000 本</span>
+                </div>
+                <input id="sim-count" type="range" min="500" max="30000" step="500" value="5000" class="w-full" />
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 grid grid-cols-2 gap-3">
+              <div class="col-span-2 rounded-xl bg-[#09090b] border border-white/[0.08] p-5">
+                <div class="text-[11px] text-zinc-500">回収できる空き容量</div>
+                <div id="sim-reclaimed" class="text-3xl sm:text-4xl font-bold font-mono-code tracking-tight text-zinc-100 mt-1">480 GB</div>
+                <div id="sim-reclaimed-files" class="text-xs text-zinc-400 mt-1.5">約 600 本の重複・低画質版を統合</div>
+              </div>
+              <div class="rounded-xl bg-[#09090b] border border-white/[0.08] p-4">
+                <div class="text-[11px] text-zinc-500">HDD 節約換算</div>
+                <div id="sim-hdd-value" class="text-xl font-bold font-mono-code text-zinc-100 mt-1">¥1,920</div>
+              </div>
+              <div class="rounded-xl bg-[#09090b] border border-white/[0.08] p-4">
+                <div class="text-[11px] text-zinc-500">検索・整理の時短</div>
+                <div id="sim-hours-saved" class="text-xl font-bold font-mono-code text-zinc-100 mt-1">16h/年</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Minimal FAQ -->
+    <section id="faq" class="border-t border-white/[0.07] py-20 scroll-mt-16">
+      <div class="max-w-3xl mx-auto px-5 sm:px-8">
+        <p class="text-xs font-mono-code text-zinc-500 mb-2">FAQ</p>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-[-0.025em] text-zinc-100 mb-8">よくある質問</h2>
+        <div id="faq-list" class="divide-y divide-white/[0.08] border-y border-white/[0.08]"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-white/[0.07] py-10">
+    <div class="max-w-6xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
+      <div class="flex items-center gap-2.5">
+        <span class="w-4 h-4 rounded bg-zinc-200 text-zinc-950 flex items-center justify-center text-[10px] font-bold">M</span>
+        <span class="font-medium text-zinc-300">Medial</span>
+        <span>— macOS ローカル＆NAS 動画ライブラリ</span>
+      </div>
+      <div class="font-mono-code text-[11px]"><a href="legal.html#terms" class="hover:text-zinc-200">利用規約</a> ・ <a href="legal.html#privacy" class="hover:text-zinc-200">プライバシー</a> ・ <a href="legal.html#contact" class="hover:text-zinc-200">問い合わせ</a></div>
+    </div>
+  </footer>
+
+  <!-- ⌘K Quick Command Palette -->
+  <div id="cmd-modal" class="fixed inset-0 z-50 hidden items-start justify-center bg-black/70 backdrop-blur-sm pt-24 p-4">
+    <div class="w-full max-w-lg rounded-xl bg-[#121215] border border-white/[0.12] shadow-2xl overflow-hidden">
+      <div class="flex items-center gap-3 px-4 py-3 border-b border-white/[0.08]">
+        <i data-lucide="search" class="w-4 h-4 text-zinc-500"></i>
+        <input id="cmd-input" type="text" placeholder="移動先やアクションを検索（例: 重複, ロック, WebGL2）..." class="flex-1 bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none" />
+        <button id="cmd-close-btn" type="button" class="px-2 py-0.5 rounded bg-white/[0.06] text-[10px] font-mono-code text-zinc-400 hover:text-zinc-100">ESC</button>
+      </div>
+      <div id="cmd-list" class="p-1.5 max-h-72 overflow-y-auto space-y-0.5"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      let demoView = 'library';
+      let demoTag = 'all';
+      let demoQuery = '';
+      let dupesCleaned = false;
+      let selectedGraphNode = 'n1';
+      let vaultShowPlain = false;
+      let audioDspOn = true;
+
+      const IMG_TOKYO = "assets/tokyo-neon.jpg";
+      const IMG_KYOTO = "assets/kyoto-dawn.jpg";
+      const IMG_LENS = "assets/cinema-lens.jpg";
+
+      const HDD_YEN_PER_TB = 4000;
+
+      const DEMO_VIDEOS = [
+        { id: 'v1', title: 'Tokyo_Neon_Night_Walk.mp4', res: '4K HDR', dur: '14:22', size: '3.4 GB', tags: ['4K', '東京', 'シネマ'], img: IMG_TOKYO, pos: 'object-center' },
+        { id: 'v2', title: 'Kyoto_Dawn_Drone_ProRes.mov', res: '4K HDR', dur: '08:45', size: '6.1 GB', tags: ['4K', 'ドローン', 'シネマ'], img: IMG_KYOTO, pos: 'object-center' },
+        { id: 'v3', title: 'Anamorphic_Lens_Test_04.mkv', res: 'ProRes', dur: '05:18', size: '2.8 GB', tags: ['4K', 'シネマ'], img: IMG_LENS, pos: 'object-center' },
+        { id: 'v4', title: 'Shibuya_Rain_Grade_v2.mp4', res: '4K HDR', dur: '21:10', size: '4.2 GB', tags: ['4K', '東京', 'シネマ'], img: IMG_TOKYO, pos: 'object-right' },
+        { id: 'v5', title: 'Arashiyama_Mist_Aerial.mp4', res: '1080p', dur: '11:04', size: '1.1 GB', tags: ['ドローン'], img: IMG_KYOTO, pos: 'object-left' },
+        { id: 'v6', title: 'Studio_Flare_Master.mov', res: '4K HDR', dur: '03:52', size: '1.9 GB', tags: ['4K', 'シネマ'], img: IMG_LENS, pos: 'object-left' },
+      ];
+
+      const GRAPH_NODES = [
+        { id: 'n1', label: 'Tokyo_Neon.mp4', x: 180, y: 125, tag: '東京 ・ 4K HDR', edges: ['n2', 'n3', 'n4'] },
+        { id: 'n2', label: 'Shibuya_Rain.mp4', x: 350, y: 70, tag: '東京 ・ シネマ', edges: ['n1', 'n3'] },
+        { id: 'n3', label: 'Kyoto_Drone.mov', x: 380, y: 185, tag: '4K HDR ・ ドローン', edges: ['n1', 'n2', 'n4'] },
+        { id: 'n4', label: 'Anamorphic_04.mkv', x: 130, y: 220, tag: 'シネマ ・ マスター', edges: ['n1', 'n3'] },
+      ];
+
+      const FAQS = [
+        {
+          q: '本当に無料ですか？',
+          a: 'はい。すべての機能を、件数の制限なしで無料で使えます。AI は、お使いの AI サービスのキーか、Mac で動く AI を設定して使います。AI サービスの利用料がかかる場合は、そのサービスに直接お支払いください。',
+        },
+        {
+          q: '動画ファイルやサムネイルが外部サーバーへ送信されることはありますか？',
+          a: 'medial のサーバーには送りません。動画・サムネイル・視聴履歴・タグは Mac の中に保存されます。AI や作品情報（TMDB）の機能を自分で設定した場合だけ、そのサービスに、依頼した内容と必要なファイル名・タグ・画像などが送られます。',
+        },
+        {
+          q: 'どのような NAS に対応していますか？',
+          a: 'macOS から SMB マウントできるすべての NAS（Buffalo TeraStation / LinkStation、Synology、QNAP、TrueNAS など）および外付け USB / Thunderbolt SSD・HDD に対応しています。',
+        },
+        {
+          q: '新しい Mac へ移行するとき、タグや履歴は引き継げますか？',
+          a: 'アプリ内の暗号化バックアップ機能で 1 ファイル（.medialvault）に書き出し、新しい Mac でパスフレーズを入力するだけでタグ・再生統計・関連マップ・スマートフォルダを丸ごと復元できます。',
+        },
+      ];
+
+      const COMMANDS = [
+        { id: 'vault', label: '動作プレビューで Touch ID ロックを試す', hint: 'セキュリティ', run: () => { scrollToEl('#demo'); openVaultLock(); } },
+        { id: 'webgl', label: 'WebGL2 鮮鋭化のビフォー・アフター比較を開く', hint: '再生', run: () => { scrollToEl('#demo'); openCinemaPlayer(DEMO_VIDEOS[0]); } },
+        { id: 'sim', label: '重複整理の容量試算へ移動', hint: '試算', run: () => scrollToEl('#simulator') },
+        { id: 'arch', label: '設計と仕組みを見る', hint: '設計', run: () => scrollToEl('#architecture') },
+      ];
+
+      function scrollToEl(sel) {
+        const el = document.querySelector(sel);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }
+
+      function openVaultLock() {
+        const ov = document.getElementById('demo-lock-overlay');
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+      }
+
+      function openCinemaPlayer(video) {
+        document.getElementById('player-title').textContent = `${video.title}  (${video.res} ・ ${video.size})`;
+        document.getElementById('player-img-raw').src = video.img;
+        document.getElementById('player-img-enh').src = video.img;
+        const ov = document.getElementById('demo-player-overlay');
+        ov.classList.remove('hidden');
+        ov.classList.add('flex');
+      }
+
+      function closeCinemaPlayer() {
+        const ov = document.getElementById('demo-player-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      }
+
+      function renderDemoStage() {
+        const stage = document.getElementById('demo-stage');
+        const countPill = document.getElementById('demo-count-pill');
+
+        if (demoView === 'library') {
+          const q = demoQuery.trim().toLowerCase();
+          const filtered = DEMO_VIDEOS.filter(v => {
+            const tagOk = demoTag === 'all' || v.tags.includes(demoTag);
+            const qOk = !q || v.title.toLowerCase().includes(q) || v.tags.some(t => t.toLowerCase().includes(q)) || v.res.toLowerCase().includes(q);
+            return tagOk && qOk;
+          });
+          countPill.textContent = `${filtered.length} / 21,480 本`;
+
+          if (filtered.length === 0) {
+            stage.innerHTML = `<div class="h-64 flex flex-col items-center justify-center text-xs text-zinc-500">一致する動画がありません。検索条件を変更してください。</div>`;
+            return;
+          }
+
+          stage.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              ${filtered.map(v => `
+                <button type="button" data-play-video="${v.id}" class="text-left group rounded-lg overflow-hidden bg-[#141417] border border-white/[0.08] hover:border-zinc-500 transition-colors">
+                  <div class="relative aspect-video bg-black overflow-hidden">
+                    <img src="${v.img}" alt="${v.title}" class="w-full h-full object-cover ${v.pos} opacity-90 group-hover:opacity-100 transition-opacity" />
+                    <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-black/30"></div>
+                    <div class="absolute top-2 inset-x-2 flex items-center justify-between">
+                      <span class="px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono-code text-zinc-200">${v.res}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-mono-code text-zinc-300">${v.dur}</span>
+                    </div>
+                    <div class="absolute bottom-2 inset-x-2 flex items-center justify-between">
+                      <span class="text-[10px] font-mono-code text-zinc-300">${v.size}</span>
+                      <span class="px-2 py-0.5 rounded bg-black/70 group-hover:bg-zinc-100 group-hover:text-zinc-950 text-zinc-200 text-[10px] font-medium transition-colors">WebGL2 比較</span>
+                    </div>
+                  </div>
+                  <div class="p-2.5">
+                    <div class="text-xs font-medium text-zinc-100 truncate">${v.title}</div>
+                    <div class="mt-1.5 flex flex-wrap gap-1">
+                      ${v.tags.map(t => `<span class="px-1.5 py-0.5 rounded bg-white/[0.05] text-[10px] text-zinc-400">${t}</span>`).join('')}
+                    </div>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          `;
+
+          stage.querySelectorAll('[data-play-video]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const vid = DEMO_VIDEOS.find(x => x.id === btn.getAttribute('data-play-video'));
+              if (vid) openCinemaPlayer(vid);
+            });
+          });
+        } else if (demoView === 'dupes') {
+          countPill.textContent = dupesCleaned ? '重複 0 件' : '重複 2 グループ (4.8 GB)';
+          if (dupesCleaned) {
+            stage.innerHTML = `
+              <div class="h-72 rounded-lg bg-[#111114] border border-white/[0.08] flex flex-col items-center justify-center p-6 text-center">
+                <div class="text-emerald-400 text-sm font-semibold">4.8 GB の重複を統合・解放しました</div>
+                <p class="text-xs text-zinc-400 mt-1.5">削除側のタグ・再生回数・お気に入りスコアはすべて 4K マスター版へ継承済みです。</p>
+                <button id="demo-reset-dupes" type="button" class="mt-4 px-4 py-1.5 rounded-md bg-white/[0.08] hover:bg-white/[0.14] text-xs text-zinc-100 transition-colors">デモをリセット</button>
+              </div>
+            `;
+            document.getElementById('demo-reset-dupes').addEventListener('click', () => {
+              dupesCleaned = false;
+              document.getElementById('demo-dupe-badge').textContent = '2';
+              renderDemoStage();
+            });
+          } else {
+            stage.innerHTML = `
+              <div class="space-y-3">
+                <div class="rounded-lg bg-[#141417] border border-white/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="space-y-1">
+                    <div class="text-xs font-medium text-zinc-100">Group #1 — 視覚 dHash 一致 99.4%</div>
+                    <div class="text-[11px] font-mono-code text-emerald-400">残す推奨: Tokyo_Neon_Night_Walk_4K.mp4 (3.4 GB ・ 4K)</div>
+                    <div class="text-[11px] font-mono-code text-zinc-500">重複候補: Tokyo_Neon_copy_1080p.mp4 (1.9 GB ・ タグ3件継承)</div>
+                  </div>
+                  <span class="text-xs font-mono-code text-zinc-300 shrink-0">-1.9 GB</span>
+                </div>
+                <div class="rounded-lg bg-[#141417] border border-white/[0.08] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="space-y-1">
+                    <div class="text-xs font-medium text-zinc-100">Group #2 — 完全バイナリ一致 (別フォルダ)</div>
+                    <div class="text-[11px] font-mono-code text-emerald-400">残す推奨: Kyoto_Dawn_Drone_ProRes.mov (2.9 GB)</div>
+                    <div class="text-[11px] font-mono-code text-zinc-500">重複候補: /Archive/old_Kyoto_Dawn.mov (2.9 GB)</div>
+                  </div>
+                  <span class="text-xs font-mono-code text-zinc-300 shrink-0">-2.9 GB</span>
+                </div>
+                <div class="flex justify-end pt-1">
+                  <button id="demo-clean-dupes" type="button" class="px-4 py-2 rounded-md bg-zinc-100 text-zinc-950 hover:bg-white text-xs font-semibold transition-colors">
+                    最高画質を残して一括統合（4.8 GB 解放）
+                  </button>
+                </div>
+              </div>
+            `;
+            document.getElementById('demo-clean-dupes').addEventListener('click', () => {
+              dupesCleaned = true;
+              document.getElementById('demo-dupe-badge').textContent = '0';
+              renderDemoStage();
+            });
+          }
+        } else {
+          const active = GRAPH_NODES.find(n => n.id === selectedGraphNode) || GRAPH_NODES[0];
+          countPill.textContent = `接続エッジ: ${active.edges.length} 本`;
+          const edgesSvg = GRAPH_NODES.flatMap(n =>
+            n.edges.filter(tid => n.id < tid).map(tid => {
+              const t = GRAPH_NODES.find(x => x.id === tid);
+              const hi = n.id === active.id || tid === active.id;
+              return `<line x1="${n.x}" y1="${n.y}" x2="${t.x}" y2="${t.y}" stroke="${hi ? '#e4e4e7' : 'rgba(255,255,255,0.12)'}" stroke-width="${hi ? 1.8 : 1}" />`;
+            })
+          ).join('');
+
+          const nodesSvg = GRAPH_NODES.map(n => {
+            const isSel = n.id === active.id;
+            return `
+              <g data-graph-node="${n.id}" class="cursor-pointer">
+                <circle cx="${n.x}" cy="${n.y}" r="${isSel ? 10 : 6.5}" fill="${isSel ? '#f4f4f5' : '#27272a'}" stroke="${isSel ? '#ffffff' : '#52525b'}" stroke-width="1.5" />
+                <text x="${n.x}" y="${n.y + 23}" text-anchor="middle" fill="${isSel ? '#f4f4f5' : '#a1a1aa'}" font-size="11" font-family="Inter, sans-serif">${n.label}</text>
+              </g>
+            `;
+          }).join('');
+
+          stage.innerHTML = `
+            <div class="rounded-lg bg-[#09090b] border border-white/[0.08] p-4 flex flex-col sm:flex-row items-center gap-4">
+              <svg viewBox="0 0 520 270" class="w-full sm:w-2/3 h-64 select-none">
+                ${edgesSvg}
+                ${nodesSvg}
+              </svg>
+              <div class="w-full sm:w-1/3 rounded-lg bg-[#141417] border border-white/[0.08] p-4 space-y-2">
+                <div class="text-[10px] font-mono-code uppercase text-zinc-500">Selected</div>
+                <div class="text-xs font-semibold text-zinc-100">${active.label}</div>
+                <div class="text-[11px] text-zinc-400">${active.tag}</div>
+                <div class="pt-2 border-t border-white/[0.07] text-[11px] text-zinc-500">
+                  ノードをクリックすると、共起視聴やタグ類似度でつながる動画関係がハイライトされます。
+                </div>
+              </div>
+            </div>
+          `;
+          stage.querySelectorAll('[data-graph-node]').forEach(el => {
+            el.addEventListener('click', () => {
+              selectedGraphNode = el.getAttribute('data-graph-node');
+              renderDemoStage();
+            });
+          });
+        }
+      }
+
+      function renderCmdList(filterText) {
+        const list = document.getElementById('cmd-list');
+        const q = (filterText || '').trim().toLowerCase();
+        const items = COMMANDS.filter(c => !q || c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+        list.innerHTML = items.map(c => `
+          <button type="button" data-cmd-id="${c.id}" class="w-full px-3 py-2 rounded-lg text-left flex items-center justify-between hover:bg-white/[0.06] transition-colors">
+            <span class="text-xs text-zinc-200">${c.label}</span>
+            <span class="text-[10px] font-mono-code text-zinc-500">${c.hint}</span>
+          </button>
+        `).join('') || `<div class="p-4 text-center text-xs text-zinc-500">一致するコマンドがありません</div>`;
+
+        list.querySelectorAll('[data-cmd-id]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cmd = COMMANDS.find(x => x.id === btn.getAttribute('data-cmd-id'));
+            closeCmdModal();
+            if (cmd) cmd.run();
+          });
+        });
+      }
+
+      function openCmdModal() {
+        const m = document.getElementById('cmd-modal');
+        const inp = document.getElementById('cmd-input');
+        inp.value = '';
+        renderCmdList('');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+        setTimeout(() => inp.focus(), 20);
+      }
+
+      function closeCmdModal() {
+        const m = document.getElementById('cmd-modal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+      }
+
+      function updateSimulator() {
+        const tb = parseFloat(document.getElementById('sim-tb').value);
+        const dupPct = parseInt(document.getElementById('sim-dup').value, 10);
+        const count = parseInt(document.getElementById('sim-count').value, 10);
+
+        document.getElementById('sim-tb-val').textContent = `${tb.toFixed(1)} TB`;
+        document.getElementById('sim-dup-val').textContent = `${dupPct}%`;
+        document.getElementById('sim-count-val').textContent = `${count.toLocaleString()} 本`;
+
+        const reclaimedTb = tb * (dupPct / 100);
+        const reclaimedGb = Math.round(reclaimedTb * 1000);
+        const dupFiles = Math.max(1, Math.round(count * (dupPct / 100)));
+        const hddSaved = Math.round(reclaimedTb * HDD_YEN_PER_TB);
+        const hoursSaved = Math.max(3, Math.round((count / 1000) * 3.2));
+
+        document.getElementById('sim-reclaimed').textContent =
+          reclaimedGb >= 1000 ? `${(reclaimedGb / 1000).toFixed(2)} TB` : `${reclaimedGb.toLocaleString()} GB`;
+        document.getElementById('sim-reclaimed-files').textContent =
+          `約 ${dupFiles.toLocaleString()} 本の重複・低画質版を統合`;
+        document.getElementById('sim-hdd-value').textContent = `¥${hddSaved.toLocaleString()}`;
+        document.getElementById('sim-hours-saved').textContent = `${hoursSaved}h/年`;
+      }
+
+      function renderFaqs() {
+        const list = document.getElementById('faq-list');
+        list.innerHTML = FAQS.map((item, idx) => `
+          <div>
+            <button type="button" data-faq="${idx}" class="w-full py-5 text-left flex items-center justify-between gap-4 hover:text-zinc-300 transition-colors">
+              <span class="text-sm font-medium text-zinc-100">${item.q}</span>
+              <span class="faq-icon text-zinc-500 text-base font-mono-code">+</span>
+            </button>
+            <div class="faq-body hidden pb-5 text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              ${item.a}
+            </div>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-faq]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const body = btn.nextElementSibling;
+            const icon = btn.querySelector('.faq-icon');
+            const isOpen = !body.classList.contains('hidden');
+            body.classList.toggle('hidden', isOpen);
+            icon.textContent = isOpen ? '+' : '−';
+          });
+        });
+      }
+
+
+      // Demo window controls
+      document.querySelectorAll('.demo-view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          closeCinemaPlayer();
+          demoView = btn.getAttribute('data-demo-view');
+          document.querySelectorAll('.demo-view-btn').forEach(b => {
+            b.className = b === btn
+              ? 'demo-view-btn px-2.5 py-1 rounded text-[11px] font-medium bg-zinc-800 text-zinc-100 transition-colors'
+              : 'demo-view-btn px-2.5 py-1 rounded text-[11px] font-medium text-zinc-400 hover:text-zinc-100 transition-colors';
+          });
+          renderDemoStage();
+        });
+      });
+
+      document.querySelectorAll('.demo-tag-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          closeCinemaPlayer();
+          demoTag = btn.getAttribute('data-filter-tag');
+          document.querySelectorAll('.demo-tag-btn').forEach(b => {
+            b.className = b === btn
+              ? 'demo-tag-btn px-2 py-1 rounded text-[11px] bg-zinc-100 text-zinc-950 font-medium'
+              : 'demo-tag-btn px-2 py-1 rounded text-[11px] bg-white/[0.04] text-zinc-400 hover:text-zinc-100 border border-white/[0.07]';
+          });
+          if (demoView !== 'library') demoView = 'library';
+          renderDemoStage();
+        });
+      });
+
+      document.getElementById('demo-search-input').addEventListener('input', (e) => {
+        closeCinemaPlayer();
+        demoQuery = e.target.value;
+        if (demoView !== 'library') demoView = 'library';
+        renderDemoStage();
+      });
+
+      document.getElementById('demo-lock-btn').addEventListener('click', openVaultLock);
+      document.getElementById('demo-unlock-btn').addEventListener('click', () => {
+        const ov = document.getElementById('demo-lock-overlay');
+        ov.classList.add('hidden');
+        ov.classList.remove('flex');
+      });
+
+      // WebGL2 Split-Slider controls
+      document.getElementById('player-close-btn').addEventListener('click', closeCinemaPlayer);
+      document.getElementById('player-split-slider').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        document.getElementById('player-enhanced-clip').style.clipPath = `inset(0 0 0 ${v}%)`;
+        document.getElementById('player-divider').style.left = `${v}%`;
+      });
+      document.getElementById('player-audio-btn').addEventListener('click', (e) => {
+        audioDspOn = !audioDspOn;
+        e.currentTarget.textContent = audioDspOn ? 'Audio Normalize: ON' : 'Audio Normalize: OFF';
+        e.currentTarget.className = audioDspOn
+          ? 'px-2.5 py-1 rounded text-[11px] font-mono-code bg-white/[0.07] border border-white/[0.1] text-zinc-200'
+          : 'px-2.5 py-1 rounded text-[11px] font-mono-code bg-white/[0.03] border border-white/[0.07] text-zinc-500';
+      });
+
+      // Vault ciphertext inspector toggle
+      document.getElementById('vault-inspect-toggle').addEventListener('click', () => {
+        vaultShowPlain = !vaultShowPlain;
+        const box = document.getElementById('vault-inspect-box');
+        const btn = document.getElementById('vault-inspect-toggle');
+        if (vaultShowPlain) {
+          box.textContent = '{"/Volumes/StudioNAS/Tokyo_Neon.mp4": {"tags": ["4K", "東京"], "plays": 12}}  // メモリ上でのみ復号';
+          btn.textContent = 'ディスク上の暗号化バイト列に戻す';
+        } else {
+          box.textContent = '4D 44 4C 43 31 01 A9 F3 8E 2C 7B 04 91 D2 55 C8 ... [AES-256-GCM Tag Verified]';
+          btn.textContent = '復号後のメモリ表現を見る';
+        }
+      });
+
+      // Command palette triggers
+      document.getElementById('nav-cmd-btn').addEventListener('click', openCmdModal);
+      document.getElementById('hero-cmd-hint').addEventListener('click', openCmdModal);
+      document.getElementById('cmd-close-btn').addEventListener('click', closeCmdModal);
+      document.getElementById('cmd-modal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeCmdModal();
+      });
+      document.getElementById('cmd-input').addEventListener('input', (e) => renderCmdList(e.target.value));
+
+      // Pricing & simulator controls
+      ['sim-tb', 'sim-dup', 'sim-count'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateSimulator);
+      });
+      document.getElementById('sim-reset-btn').addEventListener('click', () => {
+        document.getElementById('sim-tb').value = '4';
+        document.getElementById('sim-dup').value = '12';
+        document.getElementById('sim-count').value = '5000';
+        updateSimulator();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          openCmdModal();
+        } else if (e.key === 'Escape') {
+          closeCmdModal();
+          closeCinemaPlayer();
+        }
+      });
+
+      document.querySelectorAll('[data-download]').forEach(btn => {
+        if (window.MEDIAL_DOWNLOAD_URL) {
+          btn.addEventListener('click', () => { location.href = window.MEDIAL_DOWNLOAD_URL; });
+        } else {
+          btn.disabled = true;
+          btn.style.opacity = '.55';
+          btn.textContent = '準備中';
+        }
+      });
+
+      // Init
+      renderDemoStage();
+      renderFaqs();
+      updateSimulator();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    })();
+  </script>
+</body>
+</html>
